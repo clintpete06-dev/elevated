@@ -1,0 +1,6 @@
+{
+  "name": "ELEVATED stores",
+  "description": "A luxury scent, skincare, and cosmetics online boutique styled in premium silver chrome and smoked glass surfaces.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

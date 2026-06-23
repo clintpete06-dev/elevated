@@ -1,0 +1,108 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer utilities {
+  /* Premium Glassmorphism */
+  .glass-premium {
+    background: rgba(17, 17, 17, 0.75);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .glass-light {
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  /* Polished Silver & Chrome Outline */
+  .border-chrome {
+    border-color: rgba(192, 192, 192, 0.4);
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.02), inset 0 0 15px rgba(255, 255, 255, 0.02);
+  }
+
+  .border-chrome-hover {
+    border-color: rgba(255, 255, 255, 0.8);
+    box-shadow: 0 0 20px rgba(192, 192, 192, 0.25), inset 0 0 25px rgba(255, 255, 255, 0.05);
+  }
+
+  /* Shine Sweeping Effect */
+  @keyframes shine-sweep {
+    0% {
+      left: -100%;
+    }
+    50% {
+      left: 125%;
+    }
+    100% {
+      left: 125%;
+    }
+  }
+
+  .animate-shine-sweep {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .animate-shine-sweep::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 60%;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.25) 50%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    transform: skewX(-25deg);
+    transition: none;
+  }
+
+  .animate-shine-sweep-hover:hover::after {
+    animation: shine-sweep 1.8s infinite ease-in-out;
+  }
+
+  .animate-shine-once::after {
+    animation: shine-sweep 1.2s forwards ease-out;
+  }
+
+  /* Smooth Shimmer Text */
+  .silver-gradient-text {
+    background: linear-gradient(135deg, #ffffff 0%, #d9d9d9 30%, #a4a4a4 60%, #ffffff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-size: 200% auto;
+  }
+
+  .chrome-gradient {
+    background: linear-gradient(135deg, #e5e4e2 0%, #c0c0c0 40%, #ffffff 50%, #d9d9d9 60%, #999999 100%);
+  }
+
+  /* Pulse soft silver glow */
+  .shadow-silver-glow {
+    box-shadow: 0 10px 40px -10px rgba(217, 217, 217, 0.12);
+  }
+
+  .shadow-silver-glow-hover:hover {
+    box-shadow: 0 15px 50px -5px rgba(217, 217, 217, 0.22);
+  }
+}
+
+body {
+  background-color: #050505;
+  color: #ffffff;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
