@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
-import { X, Lock, Mail, User, ShieldAlert, Award, Calendar, Sparkles } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Mail, ShieldAlert, Award, Calendar, Sparkles, Send, CheckCircle, ArrowRight, Lock, Eye } from 'lucide-react';
+import { sendSignInLinkToEmail } from 'firebase/auth';
+import { auth } from '../lib/firebase';
 import { User as UserType } from '../types';
 
 interface AuthModalProps {
@@ -15,275 +17,317 @@ export default function AuthModal({
   onLoginSuccess,
   currentUser
 }: AuthModalProps) {
-  const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [selectedTier, setSelectedTier] = useState<'Silver' | 'Chrome' | 'Platinum' | 'Noir'>('Chrome');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [animState, setAnimState] = useState<'enter' | 'active' | 'leave'>('active');
+
+  useEffect(() => {
+    if (isOpen) {
+      setAnimState('enter');
+      requestAnimationFrame(() => setAnimState('active'));
+      setSent(false);
+      setEmail('');
+      setError('');
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (sent) {
+      setAnimState('active');
+    }
+  }, [sent]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSendMagicLink = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setLoading(true);
 
-    if (!email || !password) {
-      setError('Please input credentials details.');
-      return;
+    try {
+      const actionCodeSettings = {
+        url: window.location.origin + '/',
+        handleCodeInApp: true,
+      };
+
+      await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+      localStorage.setItem('elevated_magic_email', email);
+      setAnimState('leave');
+      setTimeout(() => {
+        setSent(true);
+        setAnimState('enter');
+        requestAnimationFrame(() => setAnimState('active'));
+      }, 300);
+    } catch (err: any) {
+      const message = err.code === 'auth/invalid-email'
+        ? 'Please provide a valid email address.'
+        : err.code === 'auth/too-many-requests'
+        ? 'Too many requests. Please wait a moment.'
+        : 'Failed to send invitation. Please contact salon concierge.';
+      setError(message);
+    } finally {
+      setLoading(false);
     }
-    if (isRegister && !name) {
-      setError('Please supply a complete noble name.');
-      return;
-    }
-
-    // Success login creation
-    const loggedUser: UserType = {
-      email,
-      name: isRegister ? name : email.split('@')[0],
-      vipTier: isRegister ? selectedTier : 'Chrome',
-      points: isRegister 
-        ? (selectedTier === 'Noir' ? 1000 : selectedTier === 'Platinum' ? 500 : 200) 
-        : 350,
-      joinedDate: new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long' })
-    };
-
-    onLoginSuccess(loggedUser);
-    onClose();
   };
+
+  const fadeClass = animState === 'enter' ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0';
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
-      {/* Backdrop */}
-      <div 
-        className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity" 
+      <div
+        className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity duration-500"
         onClick={onClose}
       />
 
-      <div className="flex items-center justify-center min-h-screen p-4">
-        {/* Auth Floating card container */}
-        <div className="relative w-full max-w-md bg-[#0d0d0d] rounded-[32px] overflow-hidden border border-white/10 shadow-2xl p-6 sm:p-10 group/auth animate-shine-sweep animate-shine-sweep-hover">
-          
-          {/* Close trigger */}
-          <button
-            id="auth-close-button"
-            type="button"
-            onClick={onClose}
-            className="absolute top-4 right-4 z-10 p-1.5 text-white/50 hover:text-white hover:bg-white/5 rounded-full transition-colors focus:outline-none"
-            title="Dismiss Portal"
-          >
-            <X className="h-5 w-5" />
-          </button>
+      <div className="flex items-center justify-center min-h-screen p-4 sm:p-6">
+        <div className={`relative w-full max-w-md transition-all duration-500 ease-out ${fadeClass}`}>
 
-          {/* User profile details rendering if user is already logged in */}
           {currentUser ? (
-            <div className="space-y-8 text-center py-4">
-              <div className="space-y-2">
-                <div className="mx-auto h-16 w-16 bg-white/5 rounded-full border border-white/20 flex items-center justify-center font-display text-2xl text-white font-light shadow-silver-glow">
-                  {currentUser.name.charAt(0).toUpperCase()}
-                </div>
-                <h4 className="text-xl font-display uppercase tracking-widest text-white mt-4">
-                  Welcome to Your Salon
-                </h4>
-                <p className="text-xs text-[#EAEAEA] font-mono tracking-wide">
-                  {currentUser.email}
-                </p>
-              </div>
+            /* ── VIP PROFILE ── */
+            <div className="bg-[#0d0d0d] rounded-[32px] overflow-hidden border border-white/10 shadow-2xl p-6 sm:p-10">
+              <button
+                id="auth-close-button"
+                type="button"
+                onClick={onClose}
+                className="absolute top-4 right-4 z-10 p-1.5 text-white/50 hover:text-white hover:bg-white/5 rounded-full transition-colors focus:outline-none"
+              >
+                <X className="h-5 w-5" />
+              </button>
 
-              {/* VIP card component */}
-              <div className="glass-premium border border-white/15 p-5 rounded-2xl relative overflow-hidden shadow-silver-glow text-left space-y-4">
-                <div className="absolute top-0 right-0 p-3">
-                  <Award className="h-10 w-10 text-white/15 stroke-1" />
+              <div className="text-center space-y-6 py-2">
+                <div className="relative inline-block">
+                  <div className="mx-auto h-18 w-18 bg-gradient-to-br from-white/10 to-white/5 rounded-full border border-white/20 flex items-center justify-center font-display text-3xl text-white font-light shadow-silver-glow">
+                    {currentUser.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="absolute -bottom-1 -right-1 bg-white text-black rounded-full p-1 shadow-lg">
+                    <Award className="h-3.5 w-3.5" />
+                  </div>
                 </div>
 
                 <div>
-                  <span className="text-[9px] font-mono tracking-widest text-[#C0C0C0] uppercase font-semibold">
-                    VIP LOUNGE MEMBER MANIFESTO
-                  </span>
-                  <h5 className="text-lg font-display uppercase font-bold text-white mt-1">
+                  <h4 className="text-2xl font-display uppercase tracking-widest text-white font-light">
+                    Welcome Back
+                  </h4>
+                  <p className="text-xs text-[#EAEAEA]/60 font-mono tracking-wide mt-1">
+                    {currentUser.email}
+                  </p>
+                </div>
+
+                <div className="glass-premium border border-white/10 p-5 rounded-2xl text-left space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[9px] font-mono tracking-widest text-[#C0C0C0] uppercase font-semibold">
+                      VIP MANIFESTO
+                    </span>
+                    <Sparkles className="h-3.5 w-3.5 text-white/30" />
+                  </div>
+
+                  <h5 className="text-lg font-display uppercase font-bold text-white">
                     {currentUser.name}
                   </h5>
+
+                  <div className="grid grid-cols-3 gap-3 border-t border-white/5 pt-4">
+                    <div>
+                      <span className="text-[8px] font-mono text-white/40 uppercase block">STATUS</span>
+                      <span className="text-[11px] font-mono font-bold text-white uppercase tracking-wider block mt-0.5">
+                        {currentUser.vipTier}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[8px] font-mono text-white/40 uppercase block">POINTS</span>
+                      <span className="text-[11px] font-mono font-bold text-white block mt-0.5">
+                        {currentUser.points}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[8px] font-mono text-white/40 uppercase block">MEMBER</span>
+                      <span className="text-[11px] font-mono text-white/60 block mt-0.5 truncate">
+                        {currentUser.joinedDate}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 border-t border-white/10 pt-4">
-                  <div>
-                    <span className="text-[8px] font-mono text-white/40 uppercase block">VIP STATUS</span>
-                    <span className="text-xs font-mono font-bold text-white uppercase tracking-wider flex items-center gap-1 mt-0.5">
-                      <Sparkles className="h-3 w-3 text-white/50 animate-pulse" />
-                      {currentUser.vipTier} Member
-                    </span>
+                <p className="text-[10px] text-white/30 leading-relaxed max-w-xs mx-auto">
+                  Complimentary express delivery, private reserve access, and early product debuts.
+                </p>
+
+                <button
+                  id="auth-exit-button"
+                  onClick={onClose}
+                  className="w-full bg-white hover:bg-neutral-200 text-black py-3.5 rounded-xl text-xs font-display font-semibold tracking-widest uppercase transition-all shadow-md"
+                >
+                  ENTER STORE ROOM
+                </button>
+              </div>
+            </div>
+
+          ) : sent ? (
+            /* ── MAGIC LINK SENT ── */
+            <div className="bg-[#0d0d0d] rounded-[32px] overflow-hidden border border-white/10 shadow-2xl p-6 sm:p-10">
+              <button
+                id="auth-close-button"
+                type="button"
+                onClick={onClose}
+                className="absolute top-4 right-4 z-10 p-1.5 text-white/50 hover:text-white hover:bg-white/5 rounded-full transition-colors focus:outline-none"
+              >
+                <X className="h-5 w-5" />
+              </button>
+
+              <div className="text-center space-y-8 py-6">
+                <div className="relative">
+                  <div className="mx-auto w-20 h-20 rounded-full bg-gradient-to-br from-white/10 to-white/5 border border-white/10 flex items-center justify-center">
+                    <div className="relative">
+                      <Mail className="h-8 w-8 text-white/70" />
+                      <div className="absolute -top-1 -right-1">
+                        <div className="h-3 w-3 bg-white rounded-full flex items-center justify-center">
+                          <CheckCircle className="h-3 w-3 text-black" />
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-[8px] font-mono text-white/40 uppercase block">LOYALTY CREDIT</span>
-                    <span className="text-xs font-mono font-bold text-white mt-0.5 block">
-                      {currentUser.points} pts
-                    </span>
+                  <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex gap-0.5">
+                    {[0, 1, 2].map((i) => (
+                      <div
+                        key={i}
+                        className="h-1 w-6 rounded-full bg-white/20 animate-pulse"
+                        style={{ animationDelay: `${i * 0.3}s`, animationDuration: '1.5s' }}
+                      />
+                    ))}
                   </div>
-                  <div>
-                    <span className="text-[8px] font-mono text-white/40 uppercase block">MEMBER SINCE</span>
-                    <span className="text-xs font-mono text-white/60 flex items-center gap-1 mt-0.5">
-                      <Calendar className="h-3 w-3 stroke-1" />
-                      {currentUser.joinedDate}
-                    </span>
+                </div>
+
+                <div className="space-y-3">
+                  <span className="text-[9px] font-mono tracking-[0.35em] text-[#C0C0C0] uppercase font-semibold block">
+                    MAGIC LINK DISPATCHED
+                  </span>
+                  <h4 className="text-2xl font-display uppercase tracking-widest text-white font-light leading-tight">
+                    Check Your<br />Correspondence
+                  </h4>
+                  <p className="text-[13px] text-white/40 leading-relaxed max-w-sm mx-auto font-light">
+                    A secure entry link has been sent to{' '}
+                    <span className="text-white font-medium">{email}</span>.
+                    No password needed — just click and you're in.
+                  </p>
+                </div>
+
+                <div className="glass-premium border border-white/5 rounded-xl p-4 text-left max-w-xs mx-auto space-y-2">
+                  <div className="flex items-center gap-2 text-[10px] text-white/40 font-mono uppercase tracking-wider">
+                    <Lock className="h-3 w-3" />
+                    <span>One-time passkey</span>
+                    <span className="text-white/20 mx-1">·</span>
+                    <span>Expires in 60 min</span>
                   </div>
+                  <div className="h-px bg-white/5" />
+                  <div className="flex items-center gap-2 text-[10px] text-white/40 font-mono uppercase tracking-wider">
+                    <Eye className="h-3 w-3" />
+                    <span>No password to remember</span>
+                  </div>
+                </div>
+
+                <div className="space-y-4 pt-4">
+                  <p className="text-[10px] text-white/30 font-light leading-relaxed max-w-xs mx-auto">
+                    Didn't receive it? Check your spam folder or send again.
+                  </p>
+
+                  <button
+                    onClick={() => { setSent(false); setEmail(''); setAnimState('active'); }}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-mono text-white/40 hover:text-white transition-colors uppercase tracking-wider underline underline-offset-4 decoration-white/20 hover:decoration-white/60"
+                  >
+                    SEND TO A DIFFERENT ADDRESS
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
                 </div>
               </div>
+            </div>
 
-              {/* Message */}
-              <p className="text-[10px] text-white/30 max-w-xs mx-auto leading-relaxed">
-                Enjoy complimentary express delivery, private access to reserve scent batches, and invitations to early product debuts.
-              </p>
+          ) : (
+            /* ── EMAIL INPUT ── */
+            <div className="bg-[#0d0d0d] rounded-[32px] overflow-hidden border border-white/10 shadow-2xl p-6 sm:p-10 relative">
+              <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
 
               <button
-                id="auth-exit-button"
+                id="auth-close-button"
+                type="button"
                 onClick={onClose}
-                className="w-full bg-white hover:bg-neutral-200 text-black py-3.5 rounded-lg text-xs font-display font-semibold tracking-widest uppercase transition-all shadow-md focus:outline-none"
+                className="absolute top-4 right-4 z-10 p-1.5 text-white/50 hover:text-white hover:bg-white/5 rounded-full transition-colors focus:outline-none"
               >
-                ENTER STORE ROOM
+                <X className="h-5 w-5" />
               </button>
-            </div>
-          ) : (
-            /* Login/Registration Forms */
-            <div className="space-y-6">
-              <div className="text-center space-y-2">
-                <span className="text-[9px] font-mono tracking-[0.4em] text-white/50 uppercase">
-                  SALON CONVERSATIONS
-                </span>
-                <h4 className="text-xl font-display uppercase tracking-widest text-white font-light">
-                  {isRegister ? 'JOIN VIP LOUNGE' : 'VIP MEMBER LOGIN'}
-                </h4>
-                <p className="text-xs text-white/40 leading-relaxed max-w-xs mx-auto font-light">
-                  Unlock bespoke formulations, automated checkout, and VIP points loyalty accumulation.
-                </p>
-              </div>
 
-              {/* Form elements */}
-              <form onSubmit={handleSubmit} className="space-y-4">
-                
-                {/* Error Banner */}
-                {error && (
-                  <div className="bg-red-500/10 border border-red-500/35 p-3 rounded-xl flex items-center gap-2.5 text-[11px] text-red-200">
-                    <ShieldAlert className="h-4.5 w-4.5 text-red-400 shrink-0" />
-                    <span>{error}</span>
+              <div className="space-y-8">
+                <div className="text-center space-y-3">
+                  <div className="mx-auto w-14 h-14 rounded-full bg-gradient-to-br from-white/10 to-white/5 border border-white/10 flex items-center justify-center mb-2">
+                    <Sparkles className="h-6 w-6 text-white/60" />
                   </div>
-                )}
+                  <span className="block text-[9px] font-mono tracking-[0.4em] text-[#C0C0C0] uppercase font-semibold">
+                    ELEVATED SALON
+                  </span>
+                  <h4 className="text-2xl font-display uppercase tracking-widest text-white font-light leading-tight">
+                    Member Access
+                  </h4>
+                  <p className="text-[13px] text-white/40 leading-relaxed max-w-sm mx-auto font-light">
+                    Enter your email and we'll send you a secure link. No passwords, no friction — just pure luxury.
+                  </p>
+                </div>
 
-                {/* Name field (Registration only) */}
-                {isRegister && (
-                  <div className="space-y-1.5">
+                <form onSubmit={handleSendMagicLink} className="space-y-5">
+                  {error && (
+                    <div className="bg-red-500/10 border border-red-500/35 p-3 rounded-xl flex items-center gap-2.5 text-[11px] text-red-200 animate-fade-in">
+                      <ShieldAlert className="h-4 w-4 text-red-400 shrink-0" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
                     <label className="text-[10px] font-mono text-white/40 uppercase tracking-widest block font-medium">
-                      Noble Full Name
+                      Email Address
                     </label>
-                    <div className="relative">
+                    <div className="relative group">
                       <input
-                        type="text"
-                        placeholder="e.g. Saffron Vance"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className="w-full bg-[#111111] border border-white/10 focus:border-white/30 text-white text-xs rounded-xl py-3 pl-10 pr-4 outline-none transition-colors"
+                        type="email"
+                        placeholder="vip@elevated.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        autoFocus
+                        className="w-full bg-[#111111] border border-white/10 focus:border-white/40 text-white text-sm rounded-xl py-3.5 pl-11 pr-4 outline-none transition-colors placeholder:text-white/20"
                       />
-                      <User className="absolute left-3.5 top-3.5 text-white/30 h-4.5 w-4.5" />
+                      <Mail className="absolute left-3.5 top-3.5 text-white/30 h-5 w-5 group-focus-within:text-white/50 transition-colors" />
                     </div>
                   </div>
-                )}
 
-                {/* Email input */}
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-mono text-white/40 uppercase tracking-widest block font-medium">
-                    Email Address
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="email"
-                      placeholder="vip@elevated.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full bg-[#111111] border border-white/10 focus:border-white/30 text-white text-xs rounded-xl py-3 pl-10 pr-4 outline-none transition-colors"
-                    />
-                    <Mail className="absolute left-3.5 top-3.5 text-white/30 h-4.5 w-4.5" />
-                  </div>
-                </div>
-
-                {/* Password input */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[10px] font-mono text-white/40 uppercase tracking-widest block font-medium">
-                      Password Code
-                    </label>
-                    {!isRegister && (
-                      <button
-                        type="button"
-                        onClick={() => setError('Contact store salon managers to reset your VIP credential values.')}
-                        className="text-[9px] font-sans text-white/40 hover:text-white transition-colors uppercase tracking-wider"
-                      >
-                        FORGOT?
-                      </button>
+                  <button
+                    id="auth-send-magic-link"
+                    type="submit"
+                    disabled={loading}
+                    className="w-full relative overflow-hidden bg-white hover:bg-neutral-200 text-black py-4 rounded-xl font-display text-xs font-semibold tracking-widest uppercase transition-all shadow-md disabled:opacity-50 flex items-center justify-center gap-2.5 group"
+                  >
+                    {loading ? (
+                      <span className="flex items-center gap-2">
+                        <span className="h-4 w-4 rounded-full border-2 border-black/30 border-t-black animate-spin" />
+                        <span>DISPATCHING</span>
+                      </span>
+                    ) : (
+                      <>
+                        <Send className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        <span>SEND MAGIC LINK</span>
+                      </>
                     )}
-                  </div>
-                  <div className="relative">
-                    <input
-                      type="password"
-                      placeholder="••••••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-[#111111] border border-white/10 focus:border-white/30 text-white text-xs rounded-xl py-3 pl-10 pr-4 outline-none transition-colors"
-                    />
-                    <Lock className="absolute left-3.5 top-3.5 text-white/30 h-4.5 w-4.5" />
-                  </div>
+                  </button>
+                </form>
+
+                <div className="flex items-center gap-3 text-[10px] text-white/20">
+                  <div className="h-px flex-1 bg-white/5" />
+                  <span className="font-mono uppercase tracking-wider">secure · passwordless</span>
+                  <div className="h-px flex-1 bg-white/5" />
                 </div>
 
-                {/* VIP Tiers selector (Registration only) */}
-                {isRegister && (
-                  <div className="space-y-1.5 pt-2">
-                    <label className="text-[10px] font-mono text-white/40 uppercase tracking-widest block font-medium">
-                      DESIRED VIP LEVEL BRACKET
-                    </label>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {(['Silver', 'Chrome', 'Platinum', 'Noir'] as const).map((tier) => (
-                        <button
-                          key={tier}
-                          type="button"
-                          onClick={() => setSelectedTier(tier)}
-                          className={`text-[9px] font-mono py-2 rounded border text-center transition-all ${
-                            selectedTier === tier
-                              ? 'bg-white border-white text-black font-semibold'
-                              : 'bg-black/60 border-white/10 text-white/50 hover:border-white/30'
-                          }`}
-                        >
-                          {tier}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Submit Trigger - Polished Chrome Finish with shine sweep */}
-                <button
-                  id="auth-submit-button"
-                  type="submit"
-                  className="w-full relative overflow-hidden bg-white text-black hover:bg-[#D9D9D9] py-3.5 rounded-xl font-display text-xs font-semibold tracking-widest uppercase transition-all shadow-md group/submit mt-6"
-                >
-                  {/* shine sweep decoration */}
-                  <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/50 to-transparent -translate-x-full group-hover/submit:animate-shine-once" />
-                  <span>{isRegister ? 'ENLIST DOSSIER' : 'ENTER SALON'}</span>
-                </button>
-              </form>
-
-              {/* Swap between forms */}
-              <div className="text-center pt-4 border-t border-white/5">
-                <button
-                  id="auth-toggle-type"
-                  type="button"
-                  onClick={() => {
-                    setIsRegister(!isRegister);
-                    setError('');
-                  }}
-                  className="text-xs text-white/50 hover:text-white transition-colors"
-                >
-                  {isRegister 
-                    ? 'Already have an invitation? Enter Salon' 
-                    : 'Request new VIP suite? Enlist dossier'}
-                </button>
+                <div className="flex justify-center gap-4 text-[10px] font-mono text-white/25">
+                  <span className="hover:text-white/50 transition-colors cursor-pointer">TERMS</span>
+                  <span className="hover:text-white/50 transition-colors cursor-pointer">PRIVACY</span>
+                </div>
               </div>
             </div>
           )}
